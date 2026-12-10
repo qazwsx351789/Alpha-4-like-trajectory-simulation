@@ -1,0 +1,35 @@
+#!/bin/bash
+# UGE array job for Notre Dame CRC: one task = a small batch of HEOM samples.
+# Submit from this crc/ directory, e.g.
+#   qsub -t 1-100 -v N=3,NPER=40,CORES=4 heom_array.job
+# Each task uses seed = SEED0 + $SGE_TASK_ID and its own output folder, so tasks never
+# produce duplicate samples and can be merged afterwards with merge_datasets.py.
+# A task that is killed can simply be resubmitted with the same -t id: finished samples
+# are checkpointed and skipped.
+#$ -q long
+#$ -cwd
+#$ -S /bin/bash
+#$ -pe smp 4
+#$ -N heom_strong
+#$ -j y
+#$ -o logs/
+
+# ---- settings (override with qsub -v NAME=value,...) ----
+N=${N:-3}                  # number of emitters
+NPER=${NPER:-40}           # samples per task
+SEED0=${SEED0:-1000}       # seed offset (cloud data used seed 2; keep >= 1000 here)
+STEADY=${STEADY:-0.15}     # fraction of eligible samples that also get a steady state
+CORES=${CORES:-${NSLOTS:-4}}
+PY=${PY:-python3}          # python interpreter of the conda env (the notebook passes its own sys.executable)
+OUT=${OUT:-$PWD/../data_crc}
+
+# No "conda activate": calling the env's python directly is robust inside batch jobs.
+# (Note: ENV is a reserved shell variable on CRC, which broke the first version of this script.)
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+
+SEED=$((SEED0 + SGE_TASK_ID))
+DEST="$OUT/N${N}/task_$(printf %04d "$SGE_TASK_ID")"
+mkdir -p "$DEST"
+echo "N=$N task=$SGE_TASK_ID seed=$SEED nper=$NPER cores=$CORES host=$(hostname) -> $DEST"
+"$PY" ../make_dataset.py "$N" "$NPER" "$DEST" --regime strong --seed "$SEED" \
+        --steady-frac "$STEADY" --workers "$CORES"

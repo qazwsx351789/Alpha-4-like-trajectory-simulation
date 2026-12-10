@@ -1,0 +1,12 @@
+# Large data: kept in the Claude project files / on CRC, not in git (see PROGRESS.md §5)
+*.npz
+*.pkl
+**/chunks_*/
+data_crc*/
+*.zip
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# CRC job output
+heom_surrogate/crc/logs/
